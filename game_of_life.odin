@@ -1,8 +1,6 @@
 package main
 
 import "core:fmt"
-import "core:time"
-import "core:strings"
 import rl "vendor:raylib"
 
 WINDOW_WIDTH :: 1280;
@@ -19,9 +17,9 @@ starting_cells := [?][2]int { {15, 15}, {16, 16}, {17, 14}, {17, 15}, {17, 16} }
 
 grid_cells: [ROW_COUNT][COLUMN_COUNT]bool;
 
-ALSINA_FONT: rl.Font = rl.LoadFont("Alsina.ttf");
+// ALSINA_FONT: rl.Font = rl.LoadFont("Alsina.ttf");
 
-open_window :: proc() {
+game_of_life :: proc() {
     rl.InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Raylib test! Gugu gaga...")
     rl.SetTargetFPS(120);
 
@@ -52,26 +50,33 @@ open_window :: proc() {
     min_x, min_y: int = 0, 0;
     max_x: int = COLUMN_COUNT;
     max_y: int = ROW_COUNT;
+    MAX_STEPS :: 75;
 
-    // min_x, min_y: int = 13, 15;
-    // max_x: int = 15;
-    // max_y: int = 16;
-    MAX_STEPS :: 100;
     step_counter: int = 0;
 
-    STEP_TIME_SECONDS : f32: 0.2;
+    STEP_TIME_SECONDS : f32: 0.05;
     time_since_last_step: f32 = 0;
 
     cells_to_flip: [dynamic][2]int = make([dynamic][2]int, 32);
     defer delete(cells_to_flip);
 
+    GAME_OVER_TEXT :: "It's so Joever!";
+    game_over_text_size := rl.MeasureText(GAME_OVER_TEXT, 48);
+
     for !rl.WindowShouldClose() {
         rl.BeginDrawing();
 
-        rl.DrawTexture(grid_texture.texture, 0, 0, rl.WHITE);
+        rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= MAX_STEPS ? rl.DARKGRAY : rl.WHITE);
         // TODO: Optimize so that only grid cells from -1 to +1 x and y of the last known max can be checked.
 
         rl.DrawFPS(1180, 20);
+        rl.DrawRectangle(10, 10, 100, 32, rl.PURPLE);
+        rl.DrawText(fmt.caprintf("Step: %d ", step_counter + 1), 22, 18, 20, rl.WHITE);
+
+        if (step_counter >= MAX_STEPS) {
+            rl.DrawRectangle((WINDOW_WIDTH / 2) - 250, (WINDOW_HEIGHT / 2) - 50, 500, 100, rl.PURPLE);
+            rl.DrawText(GAME_OVER_TEXT, (WINDOW_WIDTH / 2) - (game_over_text_size / 2), (WINDOW_HEIGHT / 2) - 24, 48, rl.WHITE);
+        }
 
         for y in min_y..< max_y {
             for x in min_x..< max_x {
@@ -83,50 +88,47 @@ open_window :: proc() {
         // TODO: Draw step counter
         rl.EndDrawing();
 
-        time_since_last_step += rl.GetFrameTime();
+        if (step_counter < MAX_STEPS) {
+            time_since_last_step += rl.GetFrameTime();
 
-        if time_since_last_step < STEP_TIME_SECONDS {
-            continue;
-        }
+            if time_since_last_step < STEP_TIME_SECONDS {
+                continue;
+            }
 
-        fmt.printfln("Doing step %d", step_counter);
-        for y in min_y ..< max_y {
-            for x in min_x ..< max_x {
-                neighbours_count: int = get_neighbour_count(x, y);
-                if grid_cells[y][x] {
-                    if y < min_y {
-                        min_y = y;
-                    }
-                    if y > max_y {
-                        max_y = y;
-                    }
-                    if x < min_x {
-                        min_x = x;
-                    }
-                    if x > max_x {
-                        max_x = x;
-                    }
+            for y in min_y ..< max_y {
+                for x in min_x ..< max_x {
+                    neighbours_count: int = get_neighbour_count(x, y);
+                    if grid_cells[y][x] {
+                        if y < min_y {
+                            min_y = y;
+                        }
+                        if y > max_y {
+                            max_y = y;
+                        }
+                        if x < min_x {
+                            min_x = x;
+                        }
+                        if x > max_x {
+                            max_x = x;
+                        }
 
-                    if neighbours_count < 2 || neighbours_count > 3 {
+                        if neighbours_count < 2 || neighbours_count > 3 {
+                            append_to_array_if_room_else_resize(&cells_to_flip, [2]int {y, x})
+                        }
+                    } else if neighbours_count == 3 {
                         append_to_array_if_room_else_resize(&cells_to_flip, [2]int {y, x})
                     }
-                } else if neighbours_count == 3 {
-                    append_to_array_if_room_else_resize(&cells_to_flip, [2]int {y, x})
                 }
             }
-        }
 
-        for cell in cells_to_flip {
-            grid_cells[cell[0]][cell[1]] = !grid_cells[cell[0]][cell[1]];
-        }
-        clear(&cells_to_flip);
+            for cell in cells_to_flip {
+                grid_cells[cell[0]][cell[1]] = !grid_cells[cell[0]][cell[1]];
+            }
+            clear(&cells_to_flip);
 
-        time_since_last_step = 0;
+            time_since_last_step = 0;
 
-        step_counter += 1;
-        if (step_counter >= MAX_STEPS) {
-            fmt.println("It's so joever");
-            break;
+            step_counter += 1;
         }
     }
 }
@@ -172,7 +174,5 @@ get_neighbour_count:: proc(x, y: int) -> int {
     if grid_cells[y + 1][x + 1] {
         count += 1;
     }
-    fmt.printfln("Returning %d neighbours for cell %d, %d", count, y, x);
-
     return count;
 }

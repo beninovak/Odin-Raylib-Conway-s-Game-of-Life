@@ -1,7 +1,6 @@
 package main
 
-import "core:fmt"
-
 main::proc() {
-    open_window();
+    game_of_life();
+    //game_of_life_select_starting_cells(); // TODO
 }
