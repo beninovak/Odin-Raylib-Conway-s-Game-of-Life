@@ -1,0 +1,10 @@
+package helpers
+
+WINDOW_WIDTH :: 1280;
+WINDOW_HEIGHT :: 1280;
+CELL_SIZE :: 40;
+
+ROW_COUNT : int : WINDOW_HEIGHT / CELL_SIZE;
+COLUMN_COUNT : int : WINDOW_WIDTH / CELL_SIZE;
+
+GAME_OVER_TEXT :: "It's so Joever!";
