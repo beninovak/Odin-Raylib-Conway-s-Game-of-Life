@@ -3,6 +3,12 @@ package main
 import "core:fmt"
 import rl "vendor:raylib"
 import h "helpers"
+import "ui"
+
+is_running : bool = false;
+pause_unpause_game :: proc() {
+    is_running = !is_running;
+}
 
 game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
     grid_cells: [h.ROW_COUNT][h.COLUMN_COUNT]bool;
@@ -22,9 +28,27 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
     cells_to_flip: [dynamic][2]int = make([dynamic][2]int, 32);
     defer delete(cells_to_flip);
 
-    is_running: bool = false;
-
     game_over_text_size := rl.MeasureText(h.GAME_OVER_TEXT, 48);
+
+    start_button : ui.Button = ui.create_button_with_text(
+        rl.PURPLE,
+        rl.WHITE,
+        "START",
+        32,
+        true,
+        .BOTTOM_RIGHT,
+        pause_unpause_game
+    );
+    stop_button : ui.Button = ui.create_button_with_text(
+        rl.PURPLE,
+        rl.WHITE,
+        "STOP",
+        32,
+        false,
+        .BOTTOM_RIGHT,
+        pause_unpause_game
+    );
+    defer ui.delete_buttons();
 
     for !rl.WindowShouldClose() {
         rl.BeginDrawing();
@@ -33,11 +57,6 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
         // TODO: Optimize so that only grid cells from -1 to +1 x and y of the last known max can be checked.
 
         rl.DrawFPS(1180, 20);
-
-        if (step_counter >= MAX_STEPS) {
-            rl.DrawRectangle((h.WINDOW_WIDTH / 2) - 250, (h.WINDOW_HEIGHT / 2) - 50, 500, 100, rl.PURPLE);
-            rl.DrawText(h.GAME_OVER_TEXT, (h.WINDOW_WIDTH / 2) - (game_over_text_size / 2), (h.WINDOW_HEIGHT / 2) - 24, 48, rl.WHITE);
-        }
 
         for y in min_y..< max_y {
             for x in min_x..< max_x {
@@ -48,10 +67,17 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
                 }
             }
         }
+
+        if (step_counter >= MAX_STEPS) {
+            rl.DrawRectangle((h.WINDOW_WIDTH / 2) - 250, (h.WINDOW_HEIGHT / 2) - 50, 500, 100, rl.PURPLE);
+            rl.DrawText(h.GAME_OVER_TEXT, (h.WINDOW_WIDTH / 2) - (game_over_text_size / 2), (h.WINDOW_HEIGHT / 2) - 24, 48, rl.WHITE);
+        }
+        ui.draw_buttons();
         rl.DrawRectangle(10, 10, 100, 32, rl.PURPLE);
         rl.DrawText(fmt.caprintf("Step: %d ", step_counter + 1), 22, 18, 20, rl.WHITE);
-        // TODO: Draw step counter
         rl.EndDrawing();
+
+        ui.check_for_button_clicks();
 
         if rl.IsMouseButtonReleased(.LEFT) {
             mouseX := rl.GetMouseX();
