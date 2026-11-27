@@ -32,7 +32,7 @@ Button :: struct {
 };
 
 @(private)
-buttons : [dynamic]Button;
+buttons : [dynamic]^Button;
 
 create_button_with_text :: proc (
     background_color, text_color: rl.Color,
@@ -40,18 +40,20 @@ create_button_with_text :: proc (
     is_visible: bool,
     alignment: Screen_Alignment,
     callback: proc()
-) -> Button {
+) -> ^Button {
     text_width: int = int(rl.MeasureText(strings.clone_to_cstring(text, context.temp_allocator), i32(font_size)));
 
     window_width := rl.GetScreenWidth();
     window_height := rl.GetScreenHeight();
 
-    new_button := Button {
+    new_button := new(Button);
+    new_button^ = Button {
         bounds = rl.Rectangle {
             f32(window_width) - SCREEN_ALIGNMENT_PADDING - f32(text_width) - 2*BUTTON_HORIZONTAL_PADDING,
             f32(window_height) - SCREEN_ALIGNMENT_PADDING - f32(font_size) - 2*BUTTON_VERTICAL_PADDING,
             f32(text_width) + 2*BUTTON_HORIZONTAL_PADDING,
-            f32(font_size) + 2*BUTTON_VERTICAL_PADDING },
+            f32(font_size) + 2*BUTTON_VERTICAL_PADDING
+        },
         background_color = background_color,
         text = text,
         text_color = text_color,
@@ -66,10 +68,10 @@ create_button_with_text :: proc (
 
 check_for_button_clicks :: proc () {
     mouse_position := rl.GetMousePosition();
-    // TODO: Only check for buttons with do_draw to prevent clicking on hidden buttons
     for btn in buttons {
         if btn.do_draw && rl.IsMouseButtonReleased(.LEFT) && rl.CheckCollisionPointRec(mouse_position, btn.bounds) {
             btn.on_click();
+            return;
         }
     }
 }
@@ -92,12 +94,11 @@ draw_buttons :: proc() {
     }
 }
 
-toggle_button_visibility :: proc(button: Button) {
-    for &btn in buttons {
-        if btn == button {
-            btn.do_draw = !btn.do_draw;
-        }
+toggle_button_visibility :: proc(button: ^Button) {
+    if button == nil {
+        return;
     }
+    button^.do_draw = !button^.do_draw;
 }
 
 delete_buttons :: proc() {

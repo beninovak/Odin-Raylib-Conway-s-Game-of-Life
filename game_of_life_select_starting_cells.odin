@@ -6,12 +6,38 @@ import h "helpers"
 import "ui"
 
 is_running : bool = false;
-pause_unpause_game :: proc() {
-    is_running = !is_running;
+step_counter: int = 0;
+grid_cells: [h.ROW_COUNT][h.COLUMN_COUNT]bool;
+
+start_game :: proc() {
+    is_running = true;
+    start_button.do_draw = false;
+    stop_button.do_draw = true;
 }
 
+stop_game :: proc() {
+    is_running = false;
+    stop_button.do_draw = false;
+    start_button.do_draw = true;
+}
+
+restart_game :: proc() {
+    is_running = false;
+    step_counter = 0;
+    start_button.do_draw = true;
+    stop_button.do_draw = false;
+    restart_button.do_draw = false;
+
+    for y in 0..<h.ROW_COUNT {
+        for x in 0..< h.COLUMN_COUNT {
+            grid_cells[y][x] = false;
+        }
+    }
+}
+
+start_button, stop_button, restart_button : ^ui.Button;
+
 game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
-    grid_cells: [h.ROW_COUNT][h.COLUMN_COUNT]bool;
 
     // ALSINA_FONT: rl.Font = rl.LoadFont("Alsina.ttf");
 
@@ -19,8 +45,6 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
     max_x: int = h.COLUMN_COUNT;
     max_y: int = h.ROW_COUNT;
     MAX_STEPS :: 75;
-
-    step_counter: int = 0;
 
     STEP_TIME_SECONDS : f32: 0.05;
     time_since_last_step: f32 = 0;
@@ -30,32 +54,38 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
 
     game_over_text_size := rl.MeasureText(h.GAME_OVER_TEXT, 48);
 
-    start_button : ui.Button = ui.create_button_with_text(
+    start_button = ui.create_button_with_text(
         rl.PURPLE,
         rl.WHITE,
         "START",
         32,
         true,
         .BOTTOM_RIGHT,
-        pause_unpause_game
+        start_game
     );
-    stop_button : ui.Button = ui.create_button_with_text(
-        rl.PURPLE,
-        rl.WHITE,
+    stop_button = ui.create_button_with_text(
+        rl.YELLOW,
+        rl.BLACK,
         "STOP",
         32,
         false,
         .BOTTOM_RIGHT,
-        pause_unpause_game
+        stop_game
     );
+    restart_button = ui.create_button_with_text(
+        rl.RED,
+        rl.WHITE,
+        "RESTART",
+        32,
+        false,
+        .BOTTOM_RIGHT,
+        restart_game,
+    )
     defer ui.delete_buttons();
 
     for !rl.WindowShouldClose() {
         rl.BeginDrawing();
-
         rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= MAX_STEPS ? rl.DARKGRAY : rl.WHITE);
-        // TODO: Optimize so that only grid cells from -1 to +1 x and y of the last known max can be checked.
-
         rl.DrawFPS(1180, 20);
 
         for y in min_y..< max_y {
@@ -68,10 +98,15 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
             }
         }
 
+        // Game over
         if (step_counter >= MAX_STEPS) {
             rl.DrawRectangle((h.WINDOW_WIDTH / 2) - 250, (h.WINDOW_HEIGHT / 2) - 50, 500, 100, rl.PURPLE);
             rl.DrawText(h.GAME_OVER_TEXT, (h.WINDOW_WIDTH / 2) - (game_over_text_size / 2), (h.WINDOW_HEIGHT / 2) - 24, 48, rl.WHITE);
+            restart_button.do_draw = true;
+            start_button.do_draw = false;
+            stop_button.do_draw = false;
         }
+
         ui.draw_buttons();
         rl.DrawRectangle(10, 10, 100, 32, rl.PURPLE);
         rl.DrawText(fmt.caprintf("Step: %d ", step_counter + 1), 22, 18, 20, rl.WHITE);
@@ -79,7 +114,7 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
 
         ui.check_for_button_clicks();
 
-        if rl.IsMouseButtonReleased(.LEFT) {
+        if !is_running && rl.IsMouseButtonReleased(.LEFT) {
             mouseX := rl.GetMouseX();
             mouseY := rl.GetMouseY();
 
