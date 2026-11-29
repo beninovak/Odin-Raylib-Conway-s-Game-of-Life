@@ -6,8 +6,9 @@ import h "helpers"
 import "ui"
 
 is_running : bool = false;
-step_counter: int = 0;
+step_counter: int = 1;
 grid_cells: [h.ROW_COUNT][h.COLUMN_COUNT]bool;
+start_button, stop_button, restart_button : ^ui.Button;
 
 start_game :: proc() {
     is_running = true;
@@ -35,18 +36,14 @@ restart_game :: proc() {
     }
 }
 
-start_button, stop_button, restart_button : ^ui.Button;
-
-game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
+game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max_steps: int, step_time: f32) {
 
     // ALSINA_FONT: rl.Font = rl.LoadFont("Alsina.ttf");
 
     min_x, min_y: int = 0, 0;
     max_x: int = h.COLUMN_COUNT;
     max_y: int = h.ROW_COUNT;
-    MAX_STEPS :: 75;
 
-    STEP_TIME_SECONDS : f32: 0.05;
     time_since_last_step: f32 = 0;
 
     cells_to_flip: [dynamic][2]int = make([dynamic][2]int, 32);
@@ -85,8 +82,7 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
 
     for !rl.WindowShouldClose() {
         rl.BeginDrawing();
-        rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= MAX_STEPS ? rl.DARKGRAY : rl.WHITE);
-        rl.DrawFPS(1180, 20);
+        rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= max_steps ? rl.DARKGRAY : rl.WHITE);
 
         for y in min_y..< max_y {
             for x in min_x..< max_x {
@@ -99,17 +95,19 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
         }
 
         // Game over
-        if (step_counter >= MAX_STEPS) {
+        if (step_counter >= max_steps) {
+            rl.DrawTexture(grid_texture.texture, 0, 0, rl.DARKGRAY);
             rl.DrawRectangle((h.WINDOW_WIDTH / 2) - 250, (h.WINDOW_HEIGHT / 2) - 50, 500, 100, rl.PURPLE);
             rl.DrawText(h.GAME_OVER_TEXT, (h.WINDOW_WIDTH / 2) - (game_over_text_size / 2), (h.WINDOW_HEIGHT / 2) - 24, 48, rl.WHITE);
             restart_button.do_draw = true;
             start_button.do_draw = false;
             stop_button.do_draw = false;
+            is_running = false;
         }
 
         ui.draw_buttons();
-        rl.DrawRectangle(10, 10, 100, 32, rl.PURPLE);
-        rl.DrawText(fmt.caprintf("Step: %d ", step_counter + 1), 22, 18, 20, rl.WHITE);
+        ui.draw_text_rectangle(16, 16, rl.PURPLE, rl.WHITE, fmt.aprintf("Step: %d / %d", step_counter, max_steps), 24);
+        rl.DrawFPS(1180, 20);
         rl.EndDrawing();
 
         ui.check_for_button_clicks();
@@ -120,7 +118,6 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
 
             cellX : i32 = mouseX / h.CELL_SIZE;
             cellY : i32 = mouseY / h.CELL_SIZE;
-            fmt.println(mouseX, mouseY, cellX, cellY);
             grid_cells[cellY][cellX] = !grid_cells[cellY][cellX];
         }
 
@@ -128,10 +125,10 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D) {
             continue;
         }
 
-        if (step_counter < MAX_STEPS) {
+        if (step_counter < max_steps) {
             time_since_last_step += rl.GetFrameTime();
 
-            if time_since_last_step < STEP_TIME_SECONDS {
+            if time_since_last_step < step_time {
                 continue;
             }
 

@@ -1,9 +1,38 @@
 package main
 
+import "core:os"
+import "core:strings"
+import "core:strconv"
+
 import rl "vendor:raylib"
+
 import h "helpers"
 
 main::proc() {
+
+    max_steps : int = 100;
+    step_time : f32 = 0.5;
+
+    aaa := os.args;
+
+    // max_steps: int = os.args();
+    for a in os.args {
+        parts: []string = strings.split(a, "=");
+        if (len(parts) < 2) {
+            continue;
+        }
+
+        switch parts[0] {
+            case "max_steps":
+                max_steps = strconv.parse_int(parts[1]) or_continue;
+                break;
+
+            case "step_time":
+                step_time = strconv.parse_f32(parts[1]) or_continue;
+                break;
+        }
+    }
+
     rl.InitWindow(h.WINDOW_WIDTH, h.WINDOW_HEIGHT, "Game of life - selectable starting cells")
     rl.SetTargetFPS(120);
 
@@ -22,5 +51,5 @@ main::proc() {
     rl.EndTextureMode();
 
     // game_of_life();
-    game_of_life_select_starting_cells(grid_texture);
+    game_of_life_select_starting_cells(grid_texture, max_steps, step_time);
 }

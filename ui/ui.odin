@@ -49,6 +49,7 @@ create_button_with_text :: proc (
     new_button := new(Button);
     new_button^ = Button {
         bounds = rl.Rectangle {
+            // TODO - Add 9 default positions and change the coords accordingly
             f32(window_width) - SCREEN_ALIGNMENT_PADDING - f32(text_width) - 2*BUTTON_HORIZONTAL_PADDING,
             f32(window_height) - SCREEN_ALIGNMENT_PADDING - f32(font_size) - 2*BUTTON_VERTICAL_PADDING,
             f32(text_width) + 2*BUTTON_HORIZONTAL_PADDING,
@@ -94,13 +95,13 @@ draw_buttons :: proc() {
     }
 }
 
-toggle_button_visibility :: proc(button: ^Button) {
-    if button == nil {
-        return;
-    }
-    button^.do_draw = !button^.do_draw;
-}
-
 delete_buttons :: proc() {
     delete(buttons);
+}
+
+default_text_rectangle_padding: int = 12;
+draw_text_rectangle :: proc(pos_x, pos_y: int, background_color, text_color: rl.Color, text: string, font_size: int) {
+    text_width: int = int(rl.MeasureText(strings.clone_to_cstring(text, context.temp_allocator), i32(font_size)));
+    rl.DrawRectangle(i32(pos_x), i32(pos_y), i32(text_width) + i32(2*default_text_rectangle_padding), i32(font_size) + i32(2*default_text_rectangle_padding), background_color);
+    rl.DrawText(strings.clone_to_cstring(text), i32(pos_x) + i32(default_text_rectangle_padding), i32(pos_y) + i32(default_text_rectangle_padding), i32(font_size), text_color);
 }

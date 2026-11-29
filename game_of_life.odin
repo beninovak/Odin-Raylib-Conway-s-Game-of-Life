@@ -42,7 +42,7 @@ game_of_life :: proc() {
     min_x, min_y: int = 0, 0;
     max_x: int = h.COLUMN_COUNT;
     max_y: int = h.ROW_COUNT;
-    MAX_STEPS :: 75;
+    max_steps :: 75;
 
     step_counter: int = 0;
 
@@ -57,14 +57,14 @@ game_of_life :: proc() {
     for !rl.WindowShouldClose() {
         rl.BeginDrawing();
 
-        rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= MAX_STEPS ? rl.DARKGRAY : rl.WHITE);
+        rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= max_steps ? rl.DARKGRAY : rl.WHITE);
         // TODO: Optimize so that only grid cells from -1 to +1 x and y of the last known max can be checked.
 
         rl.DrawFPS(1180, 20);
         rl.DrawRectangle(10, 10, 100, 32, rl.PURPLE);
         rl.DrawText(fmt.caprintf("Step: %d ", step_counter + 1), 22, 18, 20, rl.WHITE);
 
-        if (step_counter >= MAX_STEPS) {
+        if (step_counter >= max_steps) {
             rl.DrawRectangle((h.WINDOW_WIDTH / 2) - 250, (h.WINDOW_HEIGHT / 2) - 50, 500, 100, rl.PURPLE);
             rl.DrawText(h.GAME_OVER_TEXT, (h.WINDOW_WIDTH / 2) - (game_over_text_size / 2), (h.WINDOW_HEIGHT / 2) - 24, 48, rl.WHITE);
         }
@@ -79,7 +79,7 @@ game_of_life :: proc() {
         // TODO: Draw step counter
         rl.EndDrawing();
 
-        if (step_counter < MAX_STEPS) {
+        if (step_counter < max_steps) {
             time_since_last_step += rl.GetFrameTime();
 
             if time_since_last_step < STEP_TIME_SECONDS {
