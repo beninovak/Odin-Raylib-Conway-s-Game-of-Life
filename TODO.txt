@@ -1,1 +1,3 @@
 Save/Load start file
+Add dev console type thing...maybe allow stop/start/restart command from there, maybe allow changing of grid size and step time
+Maybe dodej save file selection screen(izbereš folder, in ti da seznam vseh .gols fajlov)

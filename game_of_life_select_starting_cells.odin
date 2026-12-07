@@ -10,7 +10,6 @@ import "shared:ui"
 
 is_running : bool = false
 step_counter: int = 1
-// grid_cells: [row_count][column_count]bool // TODO: Uporab make(), ker bo grid size customizable, torej ne bom mogu met fixed array-ov.
 start_button, stop_button, restart_button, load_button, save_button : ^ui.Button
 
 start_game :: proc() {
@@ -27,7 +26,7 @@ stop_game :: proc() {
     start_button.draw = true
 }
 
-grid_cells_ref: ^[][]bool;
+grid_cells_ref: ^[]bool;
 restart_game :: proc() {
     is_running = false
     step_counter = 0
@@ -39,10 +38,33 @@ restart_game :: proc() {
 
     for y in 0..< row_count {
         for x in 0..< column_count {
-            grid_cells_ref^[y][x] = false
+            grid_cells_ref^[y * column_count + x] = false
         }
     }
 }
+
+
+/* Save file format definition
+
+File extension: .gols (game of life save)
+
+HEADER: Always 6 bytes:
+
+- First four bytes:   GOLS
+- Second byte:        width
+- Third byte:         height
+
+DATA:
+The data is split into groups of three bytes.
+The first two are the size(n), the third is the value (cell state).
+The size defines the value(third byte) of the next n cells.
+
+VALIDATION:
+1. If the total number of cells defined by the three byte data groups exceeds width x height (as defined in the header), the file is invalid.
+2. Since the third byte represents the cell state (alive or dead), the only allowed values for it are 0 and 1.
+
+Save file format definition end */
+
 
 load_file_selection_command := os.Process_Desc {
     // Spodn command odpre file picker dialog v Linuxu (GNOME) Js mam GNOME, boli me kurac za KDE trenutno. Don't care za Windows.
@@ -57,12 +79,14 @@ load_game :: proc() {
 
     if err != nil || state.exit_code != 0 || !state.success {
         // TODO: Add error message text rectangle
+        // TODO - ui Error popup
         return
     }
 
     file_name := strings.trim_right(string(stdout), "\n\r")
     if file_data, err:= os.read_entire_file(file_name, context.allocator); err != nil {
         // TODO: Add error message text rectangle
+        // TODO - ui Error popup
         return
     }
 
@@ -76,24 +100,64 @@ save_file_command := os.Process_Desc {
 }
 save_game :: proc() {
     // Spodn command odpre file picker dialog (samo izbira folderja). Kle se bo shranu save file.
+    state, stdout, stderr, err := os.process_exec(save_file_command, context.allocator)
+    defer delete(stdout)
+    defer delete(stderr)
+
+    if err != nil || state.exit_code != 0 || !state.success {
+        // TODO: Add error message text rectangle
+        return
+    }
+
+    folder_to_save_to := strings.trim_right(string(stdout), "\r\n")
+    if !os.is_directory(folder_to_save_to) {
+        // TODO - ui Error popup with .OK, .CANCEL., .TRY_AGAIN? options
+        return
+    }
+
+    data: [dynamic]u8 = make([dynamic]u8, 0, 6 + row_count * column_count) // 6 is the header size
+    defer delete(data)
+    append(&data, u8('G'), u8('O'), u8('L'), u8('S'), u8(row_count), u8(column_count))
+
+    count_of_last_state: u16 = 0 // u16 cuz 2 bytes for length (check save file format definition)
+    low_byte, high_byte: u8
+    last_state := grid_cells_ref^[0]
+    for cell in grid_cells_ref^ {
+        if last_state == cell {
+            count_of_last_state += 1
+            continue
+        }
+
+        low_byte = u8(count_of_last_state & 0xFF)
+        high_byte = u8(count_of_last_state >> 8)
+        append(&data, high_byte, low_byte, u8(last_state))
+        last_state = cell
+        count_of_last_state = 1
+    }
+    low_byte = u8(count_of_last_state & 0xFF)
+    high_byte = u8(count_of_last_state >> 8)
+    append(&data, high_byte, low_byte, u8(last_state))
+
+    save_path, concat_err := strings.concatenate({folder_to_save_to, "/save.gols"}, context.allocator)
+    if concat_err != nil {
+        // TODO: ui Error popup with .CANCEL...ker pač kva druzga pa boš če concat shitta the bed...hja
+    }
+
+    fmt.println(data)
+    if save_err := os.write_entire_file(save_path, data[:]); save_err != nil {
+        // TODO: ui Error popup with .OK, .RETRY
+        return
+    }
+    // TODO: ui Success message with path and file name printed
 }
 
 game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max_steps: int, step_time: f32) {
     // ALSINA_FONT: rl.Font = rl.LoadFont("Alsina.ttf");
 
-    grid_cells: [][]bool = make([][]bool, row_count)
+    grid_cells: []bool = make([]bool, row_count * column_count)
     grid_cells_ref = &grid_cells
-
-    for i in 0 ..< row_count {
-        grid_cells[i] = make([]bool, column_count)
-    }
-    defer {
-        defer grid_cells_ref = nil
-        for i in 0 ..< row_count {
-            delete(grid_cells[i])
-        }
-        delete(grid_cells)
-    }
+    defer grid_cells_ref = nil
+    defer delete(grid_cells)
 
     min_x, min_y: int = 0, 0
     max_x: int = column_count
@@ -164,9 +228,9 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
         rl.BeginDrawing()
         rl.DrawTexture(grid_texture.texture, 0, 0, step_counter >= max_steps ? rl.DARKGRAY : rl.WHITE)
 
-        for y in min_y..< max_y {
-            for x in min_x..< max_x {
-                if grid_cells[y][x] {
+        for y in min_y ..< max_y {
+            for x in min_x ..< max_x {
+                if grid_cells[y * row_count + x] {
                     rl.DrawRectangle(i32(x * cell_size), i32(y * cell_size + 1), i32(cell_size - 1), i32(cell_size - 1), rl.YELLOW)
                 } else {
                     rl.DrawRectangle(i32(x * cell_size), i32(y * cell_size + 1), i32(cell_size - 1), i32(cell_size - 1), rl.LIGHTGRAY)
@@ -195,9 +259,9 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
             mouseX := int(rl.GetMouseX())
             mouseY := int(rl.GetMouseY())
 
-            cellX: int = mouseX / cell_size
-            cellY: int = mouseY / cell_size
-            grid_cells[cellY][cellX] = !grid_cells[cellY][cellX]
+            cell_x: int = mouseX / cell_size
+            cell_y: int = mouseY / cell_size
+            grid_cells[cell_y * column_count + cell_x] = !grid_cells[cell_y * column_count + cell_x]
         }
 
         if !is_running {
@@ -214,7 +278,7 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
             for y in min_y ..< max_y {
                 for x in min_x ..< max_x {
                     neighbours_count: int = get_neighbour_count(x, y, grid_cells)
-                    if grid_cells[y][x] {
+                    if grid_cells[y * column_count + x] {
                         if y < min_y {
                             min_y = y
                         }
@@ -238,7 +302,7 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
             }
 
             for cell in cells_to_flip {
-                grid_cells[cell[0]][cell[1]] = !grid_cells[cell[0]][cell[1]]
+                grid_cells[cell[0] * column_count + cell[1]] = !grid_cells[cell[0] * column_count + cell[1]]
             }
             clear(&cells_to_flip)
 
@@ -256,7 +320,7 @@ append_to_array_if_room_else_resize :: proc(array: ^[dynamic][2]int, element: [2
     append(array, element)
 }
 
-get_neighbour_count:: proc(x, y : int, grid_cells: [][]bool) -> int {
+get_neighbour_count:: proc(x, y : int, grid_cells: []bool) -> int {
     x := x
     y := y
 
@@ -265,28 +329,28 @@ get_neighbour_count:: proc(x, y : int, grid_cells: [][]bool) -> int {
     }
 
     count: int = 0
-    if grid_cells[y - 1][x - 1] {
+    if grid_cells[(y - 1) * column_count + x - 1] {
         count += 1
     }
-    if grid_cells[y - 1][x] {
+    if grid_cells[(y - 1) * column_count + x] {
         count += 1
     }
-    if grid_cells[y - 1][x + 1] {
+    if grid_cells[(y - 1) * column_count + x + 1] {
         count += 1
     }
-    if grid_cells[y][x - 1] {
+    if grid_cells[y * column_count + x - 1] {
         count += 1
     }
-    if grid_cells[y][x + 1] {
+    if grid_cells[y * column_count + x + 1] {
         count += 1
     }
-    if grid_cells[y + 1][x - 1] {
+    if grid_cells[(y + 1) * column_count + x - 1] {
         count += 1
     }
-    if grid_cells[y + 1][x] {
+    if grid_cells[(y + 1) * column_count + x] {
         count += 1
     }
-    if grid_cells[y + 1][x + 1] {
+    if grid_cells[(y + 1) * column_count + x + 1] {
         count += 1
     }
     return count
