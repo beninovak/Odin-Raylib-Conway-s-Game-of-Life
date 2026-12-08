@@ -253,7 +253,7 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
         rl.DrawFPS(1180, 20)
         rl.EndDrawing()
 
-        ui.check_for_button_clicks()
+        ui.check_button_actions()
 
         if !is_running && rl.IsMouseButtonReleased(.LEFT) {
             mouseX := int(rl.GetMouseX())

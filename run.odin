@@ -6,8 +6,8 @@ import "core:strconv"
 
 import rl "vendor:raylib"
 
-window_width :: 1280
-window_height :: 1280
+window_width :: 960
+window_height :: 960
 
 cell_size: int = 40
 grid_size: int = 32
@@ -39,6 +39,8 @@ main::proc() {
             case "grid_size": // TODO - TBD kuko bi to naredu. Če določš grid_size, more bit CELL_SIZE dinamičn. Razmisl...
 
             case "run_file": // TODO - Maybe direkt zalaufa save state?
+                // Maybe kle direkt sam populatam grid_cells_ref?
+                load_game()
         }
     }
 
