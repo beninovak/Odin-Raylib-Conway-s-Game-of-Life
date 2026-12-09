@@ -3,6 +3,7 @@ package main
 import "core:fmt"
 import "core:strings"
 import "core:os"
+import "core:slice"
 
 import rl "vendor:raylib"
 
@@ -84,13 +85,48 @@ load_game :: proc() {
     }
 
     file_name := strings.trim_right(string(stdout), "\n\r")
-    if file_data, err:= os.read_entire_file(file_name, context.allocator); err != nil {
+    file_data, read_err := os.read_entire_file(file_name, context.allocator)
+    if read_err != nil {
         // TODO: Add error message text rectangle
         // TODO - ui Error popup
         return
     }
 
-    // Parse file
+    if !slice.has_prefix(file_data, []u8 { u8('G'), u8('O'), u8('L'), u8('S') }) {
+        // TODO: Add error message text rectangle -> invalid header
+        // TODO - ui Error popup
+        ui.create_popup("Invalid file header. Should be \"GOLS\".", .Error, .None, true)
+        return
+    }
+
+    file_width := u8(file_data[4])
+    file_height := u8(file_data[5])
+
+    row_count = int(file_height)
+    column_count = int(file_width)
+
+    total_length: u16 = 0
+    max_length: u32 = u32(row_count * column_count)
+    // Start reading data at the 7th byte. First 6 is the header.
+    for i := 6; i < len(file_data); i += 3 {
+        high_byte := u8(file_data[i])
+        low_byte := u8(file_data[i+1])
+        cell_state := file_data[i+2] == u8(0x01)
+
+        num_of_state: u16 = u16(high_byte) << 8 + u16(low_byte)
+        if u32(total_length + num_of_state) > max_length {
+            // TODO: ui Error -> File specifies too many cells
+            return
+        }
+
+        for index in total_length ..< total_length + num_of_state {
+            grid_cells_ref^[index] = cell_state
+        }
+
+        total_length += num_of_state
+    }
+
+    ui.create_popup(strings.concatenate({"Loaded save file with name: ", file_name}), .Success, .Ok, true)
 }
 
 save_file_command := os.Process_Desc {
@@ -143,7 +179,6 @@ save_game :: proc() {
         // TODO: ui Error popup with .CANCEL...ker pač kva druzga pa boš če concat shitta the bed...hja
     }
 
-    fmt.println(data)
     if save_err := os.write_entire_file(save_path, data[:]); save_err != nil {
         // TODO: ui Error popup with .OK, .RETRY
         return
@@ -219,7 +254,7 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
         draw = true,
         has_border = true,
         alignment = .TOP_RIGHT,
-        callback = save_game,
+        callback = save_game, // TODO - First open a popup asking for save file name -> Then on name confirm actually call save_game
     )
 
     defer ui.delete_buttons()
@@ -231,9 +266,11 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
         for y in min_y ..< max_y {
             for x in min_x ..< max_x {
                 if grid_cells[y * row_count + x] {
-                    rl.DrawRectangle(i32(x * cell_size), i32(y * cell_size + 1), i32(cell_size - 1), i32(cell_size - 1), rl.YELLOW)
+                    // rl.DrawRectangle(i32(x * cell_size_x), i32(y * cell_size_y + 1), i32(cell_size_x - 1), i32(cell_size_y - 1), rl.YELLOW)
+                    rl.DrawRectangleV(rl.Vector2{f32(x) * cell_size_x, f32(y) * cell_size_y + 1}, rl.Vector2{cell_size_x - 1, cell_size_y - 1}, rl.YELLOW)
                 } else {
-                    rl.DrawRectangle(i32(x * cell_size), i32(y * cell_size + 1), i32(cell_size - 1), i32(cell_size - 1), rl.LIGHTGRAY)
+                    // rl.DrawRectangle(i32(x * cell_size_x), i32(y * cell_size_y + 1), i32(cell_size_x - 1), i32(cell_size_y - 1), rl.LIGHTGRAY)
+                    rl.DrawRectangleV(rl.Vector2{f32(x) * cell_size_x, f32(y) * cell_size_y + 1}, rl.Vector2{cell_size_x - 1, cell_size_y - 1}, rl.LIGHTGRAY)
                 }
             }
         }
@@ -241,26 +278,28 @@ game_of_life_select_starting_cells :: proc(grid_texture: rl.RenderTexture2D, max
         // Game over
         if (step_counter >= max_steps) {
             rl.DrawTexture(grid_texture.texture, 0, 0, rl.DARKGRAY)
-            ui.draw_text_background(window_width / 2, window_height / 2, rl.PURPLE, rl.WHITE, string(game_over_text), 48, true, true)
+            ui.draw_text_background(window_width / 2, window_height / 2, rl.PURPLE, rl.WHITE, game_over_text, 48, true, true)
             restart_button.draw = true
             start_button.draw = false
             stop_button.draw = false
             is_running = false
         }
 
+        ui.draw_popup() // TODO: Premisl o vrstem redu draw_popup pa draw_buttons. Kva če maš button, in čez narisan popup z buttoni?
         ui.draw_buttons()
-        ui.draw_text_background(16, 16, rl.PURPLE, rl.WHITE, fmt.aprintf("Step: %d / %d", step_counter, max_steps), 20, true, false)
-        rl.DrawFPS(1180, 20)
+        ui.draw_text_background(16, 16, rl.PURPLE, rl.WHITE, fmt.caprintf("Step: %d / %d", step_counter, max_steps), 20, true, false)
+        rl.DrawFPS(window_width - 100, 20)
         rl.EndDrawing()
 
+        ui.check_popup_outside_click()
         ui.check_button_actions()
 
         if !is_running && rl.IsMouseButtonReleased(.LEFT) {
-            mouseX := int(rl.GetMouseX())
-            mouseY := int(rl.GetMouseY())
+            mouseX := f32(rl.GetMouseX())
+            mouseY := f32(rl.GetMouseY())
 
-            cell_x: int = mouseX / cell_size
-            cell_y: int = mouseY / cell_size
+            cell_x: int = int(mouseX / cell_size_x)
+            cell_y: int = int(mouseY / cell_size_y)
             grid_cells[cell_y * column_count + cell_x] = !grid_cells[cell_y * column_count + cell_x]
         }
 
